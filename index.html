@@ -5667,6 +5667,20 @@ function ufurnRows(row,up,Ls){const st=houseStyle(up),sk=st&&st.k,hasUp=sk==='H2
 {const _tp=takePhoto;takePhoto=function(){const hid=[];for(const id in AV){const a=AV[id];for(const s of[a.label]){if(s&&s.visible){s.visible=false;hid.push(s)}}}try{_tp()}finally{hid.forEach(s=>s.visible=true)}}}
 {const _ue=updExtra;updExtra=function(dt,t){_ue(dt,t);updUpFurn(t)}}
 window.__ZB=o=>sendHost(o);window.__U={get cam(){return [camera.position.x,camera.position.y,camera.position.z,SET.view,SET.camDist]},UFURN,UFG,get fl(){return L.fl}};
+/* ---------- chẩn đoán máy: đang chạy app hay trình duyệt, card vẽ là gì, phiên bản game ---------- */
+const BUILD='20261213-1829';
+const GPUINFO=(()=>{try{const gl=renderer.getContext();const e=gl.getExtension('WEBGL_debug_renderer_info');return String(e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER))}catch(e){return '?'}})();
+const SOFTGPU=/swiftshader|llvmpipe|software|basic render/i.test(GPUINFO);
+const APPMODE=['standalone','window-controls-overlay','minimal-ui'].some(m=>matchMedia('(display-mode: '+m+')').matches);
+const BRW=/Edg\//.test(navigator.userAgent)?'Edge':/OPR\//.test(navigator.userAgent)?'Opera':/Chrome\//.test(navigator.userAgent)?'Chrome':/Firefox\//.test(navigator.userAgent)?'Firefox':'trình duyệt khác';
+const GPUSHORT=GPUINFO.replace(/^ANGLE \(/,'').replace(/\)$/,'').replace(/Direct3D11 vs_5_0 ps_5_0, D3D11/,'').replace(/,\s*$/,'').replace(/\s+/g,' ').slice(0,70);
+{const ref=$('#sShowFps');const row=ref&&ref.closest('.tg');if(row){const r=document.createElement('div');r.className='tg';r.id='sDiag';r.style.cssText='font-size:13px;line-height:1.35;display:block';row.parentNode.appendChild(r);
+  const upd=()=>{const c=renderer.domElement;r.innerHTML='<b>Thông tin máy</b><br>Đang chạy: '+(APPMODE?'📲 Ứng dụng đã cài':'🌐 Tab trình duyệt')+' ('+BRW+') · Phiên bản game: <b>'+BUILD+'</b><br>Vẽ bằng: '+(SOFTGPU?'<b style="color:#c0392b">CPU (tăng tốc phần cứng đang TẮT) ⚠️</b>':esc2(GPUSHORT))+'<br>Khung vẽ: '+c.width+'×'+c.height+' điểm ảnh'};
+  upd();setInterval(()=>{if($('#setOv')&&$('#setOv').style.display!=='none')upd()},1000)}}
+if(SOFTGPU){let shown=0;setInterval(()=>{if(shown||!V||V.s<1)return;shown=1;
+  addLog(null,null,'⚠️ '+BRW+' đang vẽ game bằng CPU vì tăng tốc phần cứng bị tắt, nên rất lag. Mở '+(BRW==='Edge'?'edge':'chrome')+'://settings/system, bật "Sử dụng tăng tốc đồ họa khi có sẵn", rồi tắt hẳn và mở lại '+BRW+'.');
+  banner('⚠️ Game đang chạy bằng CPU, xem hướng dẫn ở khung chat',5000)},1500)}
+window.__DIAG={GPUINFO,SOFTGPU,APPMODE,BRW,BUILD};
 /* ================== GỘP VẬT THỂ ĐỨNG YÊN ĐỂ GIẢM TẢI ==================
    Thế giới có hàng nghìn khối nhỏ (cột, hàng rào, mái, biển, cây...). Mỗi khối là 1 lệnh vẽ, làm máy nóng và giật.
    Khi game đã dựng xong, gộp các khối đứng yên cùng chất liệu trong cùng một ô 24m thành 1 khối duy nhất.
@@ -5769,7 +5783,7 @@ window.__farmReady=true;window.__G=G;window.__dbg={setStage:n=>isHost&&setStage(
 <script>
 // Cài game thành ứng dụng (PWA): có biểu tượng riêng, mở trong cửa sổ riêng, chơi một mình được cả khi mất mạng
 (function(){
-  if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
+  if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',function(){navigator.serviceWorker.register('sw.js').then(function(r){try{r.update()}catch(e){}}).catch(function(){})});
   var deferred=null,btn=document.getElementById('installBtn');
   var standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
   addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;if(btn&&!standalone)btn.style.display=''});
