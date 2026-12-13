@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trang Trại Bạn Thân</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+window.__showErr=function(m){var e=document.getElementById('err');if(!e)return;e.style.display='block';e.textContent=m;};
+addEventListener('error',function(e){if(e&&e.message)__showErr('Lỗi: '+e.message+(e.filename?' ('+String(e.filename).split('/').pop()+':'+e.lineno+')':''))});
+addEventListener('unhandledrejection',function(e){var r=e&&e.reason;__showErr('Lỗi: '+String(r&&r.message||r))});
+setTimeout(function(){if(!window.__farmReady)__showErr('Không tải được thư viện đồ họa 3D từ cdn.jsdelivr.net. Hãy kiểm tra Internet, tắt trình chặn quảng cáo, mở bằng Chrome hoặc Edge rồi tải lại trang (F5).')},20000);
+</script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="err"></div>
+<div id="coinBox" class="hud" title="Quỹ chung của cả đội"><span class="ic"></span><span id="coinV">0</span><span>xu</span></div>
+<canvas id="cv"></canvas>
+<div id="sleepOv"><div><b>Zzz…</b><span id="sleepTxt"></span><br><span style="font-size:14px;opacity:.8">Nhấn E hoặc di chuyển để thức dậy</span></div></div>
+<div id="cross" class="hud"></div>
+<div id="fpsBox" class="hud"></div>
+<div id="prompt" class="hud"></div>
+<div id="lockHint" class="hud">Bấm chuột vào màn hình để điều khiển</div>
+
+<div id="roster" class="hud card" style="display:none">
+  <h4>Phòng <span id="roomCode">-----</span><button id="copyBtn">Chép mã</button></h4>
+  <div id="plist"></div>
+</div>
+<div id="order" class="hud card" style="display:none">
+  <div id="oName">Đơn hàng</div>
+  <div id="oItems"></div>
+  <div id="oFoot"><span id="oCoins">0 xu</span><span id="oStep"></span><span id="oClock">00:00</span></div>
+</div>
+<div id="mini" class="hud card" style="display:none"><canvas id="mm" width="400" height="320"></canvas></div>
+<div id="chat" class="hud card" style="display:none">
+  <div id="log"></div>
+  <input id="chatIn" maxlength="120" placeholder="Gõ tin nhắn rồi nhấn Enter…" autocomplete="off">
+  <div id="chatHint"><kbd>Enter</kbd> chat · <kbd>J</kbd> nhảy múa & biểu cảm · <kbd>Z X C B</kbd> biểu cảm nhanh · <kbd>Space</kbd> nhảy cao · <kbd>I</kbd> 📷 chụp ảnh · <kbd>L</kbd> nhiệm vụ</div>
+</div>
+<div id="hotbar" class="hud" style="display:none">
+  <div id="inv" class="card"><span>Sức lực</span><div id="enBar"><div id="enFill"></div></div><span id="enTxt"></span><span>Bình tưới</span><div id="waterBar"><div id="waterFill"></div></div><span id="waterTxt">0</span><span id="bagTxt">Giỏ trống</span></div>
+  <div id="slots"></div>
+</div>
+<div id="tools" class="hud" style="display:none">
+  <button id="micBtn" class="off" title="Bật/tắt mic (K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Mic: Tắt</span></button>
+  <button id="spkBtn" class="on" title="Nghe giọng bạn bè"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg><span>Loa: Bật</span></button>
+  <button id="toolSet">Cài đặt</button>
+  <button id="helpBtn">Phím</button>
+</div>
+<button id="startBtn" class="hud big" style="left:50%;bottom:150px;transform:translateX(-50%);pointer-events:auto;display:none">Chơi lại</button>
+<div id="banner" class="hud"></div>
+<div id="toast" class="hud card"></div>
+<div id="spCard" class="hud card" style="display:none"></div>
+
+<div id="title" class="ov scr">
+  <div class="titleBox">
+    <div class="kicker">Game nông trại hợp tác 1–5 người · mỗi người một máy</div>
+    <div class="logo">Trang Trại<br>Bạn Thân</div>
+    <p class="tag">Cùng bạn bè sắm dụng cụ, cuốc đất, gieo hạt, tưới cây, nuôi gà và đuổi quạ. Giao đơn hàng cho chợ làng để mở rộng đất, sắm nội thất cho ngôi nhà và hoàn thành mùa vụ.</p>
+    <div class="menuBtns">
+      <button class="big" id="playBtn">Chơi</button>
+      <button id="setBtn">Cài đặt</button>
+      <button id="howBtn">Hướng dẫn</button>
+      <button id="aboutBtn">Giới thiệu</button>
+    </div>
+    <div id="loadInfo">Đang tải đồ họa 3D…</div>
+  </div>
+  <button id="musicQuick" class="musicQ">Nhạc: Bật</button>
+</div>
+
+<div id="profile" class="ov" style="display:none">
+  <div class="panel card">
+    <h1>Chuẩn bị ra đồng</h1>
+    <div class="sub">Đặt tên, chọn màu áo rồi tạo phòng hoặc vào phòng của bạn bè.</div>
+    <div class="row"><label for="nameIn">Tên</label><input id="nameIn" maxlength="14" placeholder="Tên của bạn" style="flex:1"></div>
+    <div class="row"><label>Màu áo</label><div id="swatches" class="row" style="margin:0"></div></div>
+    <div class="row"><label>Màu tóc</label><div id="hairSw" class="row" style="margin:0"></div></div>
+    <div class="split">
+      <div><b>Làm chủ phòng</b><p style="margin:4px 0 10px;font-size:14px">Tạo phòng rồi gửi mã cho bạn bè</p><button class="big" id="hostBtn">Tạo phòng</button></div>
+      <div><b>Vào phòng bạn</b><input id="codeIn" maxlength="5" placeholder="MÃ PHÒNG"><button class="big" id="joinBtn" style="background:#9be07a">Vào phòng</button></div>
+    </div>
+    <div id="status"></div>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px">
+      <button id="soloBtn">Chơi thử một mình (không cần mạng)</button>
+      <button id="backBtn">Quay lại</button>
+    </div>
+  </div>
+</div>
+
+<div id="lobby" class="ov" style="display:none">
+  <div class="lobbyBox card">
+    <div class="lobHead">
+      <div><div class="lbl">Mã phòng · gửi cho bạn bè</div><div id="lobCode">-----</div></div>
+      <button id="lobCopy">Chép mã</button>
+      <div class="sp"></div>
+      <button id="lobSet">Cài đặt</button>
+      <button id="lobLeave">Rời phòng</button>
+    </div>
+    <div class="lobGrid">
+      <div>
+        <h3>Nông dân <span id="lobCount">1/5</span></h3>
+        <div id="lobPlayers"></div>
+        <div class="lobActions"><button id="readyBtn" class="big">Sẵn sàng</button><button id="lobStart" class="big">Bắt đầu mùa vụ</button></div>
+        <div id="lobNote"></div>
+      </div>
+      <div>
+        <h3>Trò chuyện</h3>
+        <div id="log2" class="log"></div>
+        <input id="chatIn2" maxlength="120" placeholder="Nhập tin nhắn rồi nhấn Enter…" autocomplete="off" style="width:100%;margin-top:6px">
+        <div class="lobActions"><button id="micBtn2" class="off"><span>Mic: Tắt</span></button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="helpOv" class="ov" style="display:none">
+  <div class="panel card">
+    <h2 style="margin:0 0 10px">Cách chơi</h2>
+    <div class="help">
+      <span>Chuột</span><span>Xoay camera quanh nhân vật (bấm vào màn hình để khóa chuột, <kbd>Esc</kbd> để nhả). Khung vàng trên đất là ô sẽ làm việc</span>
+      <span><kbd>W A S D</kbd></span><span>Đi lại · giữ <kbd>Shift</kbd> để chạy</span>
+      <span><kbd>1</kbd>–<kbd>0</kbd> / lăn chuột</span><span>Chọn món trên thanh đồ: mỗi dụng cụ (Cuốc, Bình tưới, Liềm, Bao thức ăn, Cần câu, Xô vắt sữa) và mỗi loại hạt giống là một ô riêng</span>
+      <span>Click trái</span><span>Làm việc bằng dụng cụ đang cầm: cuốc, gieo, tưới, thu hoạch, múc nước, cho gà ăn · vẫy tay đuổi quạ</span>
+      <span>Khu mới</span><span>Hồ câu cá: cầm Cần câu, click để quăng, phao chìm thì click thật nhanh (có cá koi vàng hiếm) · Vườn trái cây: click để lắc cây hái xoài, cam, táo · Đồng cỏ: cầm Xô để vắt sữa bò</span>
+      <span><kbd>E</kbd></span><span>Mở cửa hàng · lên giường ngủ / thức dậy · mở tủ quần áo · ngồi ghế · ở Chợ Làng: giao hàng, mua tạp hóa, đổi đồ, mua đồ quý</span>
+      <span>Con vật</span><span>Gà đẻ trứng · Heo ăn cám rồi đào nấm truffle · Cừu cho lông len (cầm Kéo) · Bò cho sữa (cầm Xô) · Vịt đẻ trứng vịt · Bồ câu tha hạt giống về · Ong làm mật · Chó đuổi quạ</span>
+      <span><kbd>V</kbd></span><span>Đổi góc nhìn thứ ba / thứ nhất</span>
+      <span><kbd>R</kbd> · <kbd>G</kbd></span><span>Chuyển nhanh sang gói hạt tiếp theo · ăn nông sản trong giỏ để hồi sức</span>
+      <span><kbd>Q</kbd> · <kbd>Z X C B</kbd></span><span>Đánh dấu chỗ đang nhìn · biểu cảm nhanh</span>
+      <span><kbd>O</kbd></span><span>Mở/đóng sổ Đơn hàng (nút 📋 góc phải, số đỏ là số đơn đang có)</span>
+      <span><kbd>M</kbd></span><span>Mở bản đồ lớn (hoặc bấm vào bản đồ nhỏ). Mic giờ bật/tắt bằng phím <kbd>K</kbd></span>
+      <span>Khu vui chơi</span><span>Gần 20 trò: tàu lượn siêu tốc, tháp rơi tự do, thuyền hải tặc, đu quay dây văng, tách trà xoay, xe điện đụng (W/S/A/D, E để ra), tàu hỏa mini, cầu trượt, nhà ma, đu quay lớn, ngựa gỗ, nhà phao, đập chuột, phi tiêu bóng bay, câu vịt, ném vòng, vòng quay may mắn...</span>
+      <span>Chụp ảnh (I)</span><span>Bấm I hoặc nút 📷 để chụp khoảnh khắc, rồi bấm Lưu về máy.</span>
+      <span>Chở 2 người</span><span>Đứng cạnh bạn đang đi xe đạp/xe máy, nhấn E để ngồi sau. Đi lại để xuống.</span>
+      <span>Nhiệm vụ (L)</span><span>Việc hằng ngày, thử thách tuần, Câu chuyện làng 30 chương (rồi sang mùa mới), thành tựu nhiều bậc sao và cấp nông dân không giới hạn. Xong việc nhấn L để nhận thưởng.</span>
+      <span>Lưu game</span><span>Chủ phòng tự lưu mỗi phút và khi đóng trang (hoặc Cài đặt → 💾 Lưu ngay). Lần sau tạo phòng, bấm ▶ Chơi tiếp trong phòng chờ. Bạn bè vào đúng tên cũ là có lại đồ đạc.</span>
+      <span>Rương chung</span><span>Ở sân trước nhà: cất đồ, hạt giống vào để bạn bè lấy dùng</span>
+      <span><kbd>F</kbd></span><span>Lên / đổi / xuống xe. Mua xe ở GARA XE BA TÈO ngay ngã tư phía Nam cổng nông trại (xe đạp, xe máy, máy cày), đổ xăng cũng ở đó</span>
+      <span>Sâu bệnh</span><span>Thỉnh thoảng sâu 🐛 bò vào ruộng làm cây ngừng lớn và lây sang ô bên cạnh. Dùng Máy phun thuốc (cần chai thuốc ở tab Vật tư) hoặc Vợt để bắt. Vợt còn bắt được bướm, bọ rùa, bọ hung để bán</span>
+      <span>Phố thị</span><span>Ra cổng Nam nông trại, tới ngã tư rẽ phải (phía Đông). Khu vui chơi ở phía Tây ngã tư, Chợ Làng đi thẳng. Xem bảng "Giao tận nhà" góc phải, mang đủ hàng tới cửa đúng số nhà rồi nhấn E. Giao nhanh được boa thêm</span>
+      <span>Lên lầu</span><span>Nhà gạch đỏ và Biệt thự có 2 tầng: đứng cạnh cầu thang xoắn nhấn E để lên lầu, ra cửa trước là ban công</span>
+      <span><kbd>Space</kbd></span><span>Nhảy cao (lên bạt nhún để bật tung, lộn nhào)</span>
+      <span><kbd>Z X C B T Y U I</kbd></span><span>8 biểu cảm kèm động tác: 👍 😂 ❤️ 🆘 🎉 😡 😭 🤡</span>
+      <span><kbd>J</kbd></span><span>Mở bảng 10 điệu nhảy: lắc lư, gà con, xoay vòng, người máy, ếch nhảy, disco, lắc mông, vịt bầu, cưỡi ngựa, nằm ăn vạ</span>
+      <span><kbd>Enter</kbd> · <kbd>M</kbd></span><span>Chat · bật/tắt mic</span>
+      <span><kbd>Tab</kbd> · <kbd>H</kbd> · <kbd>N</kbd></span><span>Xem người chơi · đổi kiểu giao diện · bật/tắt bản đồ nhỏ</span>
+    </div>
+    <p style="font-size:15px">Mới vào game, cả đội có một quỹ xu chung nhưng <b>chưa có dụng cụ nào</b>: ra <b>Cửa hàng</b> mua Cuốc, Bình tưới, Liềm (mỗi người tự mua, hoặc chia việc cho nhau). Dụng cụ có <b>độ bền</b>, dùng hết là hỏng, mang ra Cửa hàng <b>sửa</b> (tốn xu, hỏng càng nặng càng đắt). Muốn nhân vật đẹp hơn thì mua <b>trang phục</b> ở Cửa hàng. <b>Hạt giống</b> mua theo gói 5 hạt, có 16 loại mở dần theo đơn hàng. Vòng làm việc: <b>cuốc → gieo → tưới</b>, cây khô đất thì tưới tiếp, chín thì cầm <b>Liềm</b> thu hoạch, mang theo con đường ở cổng phía Nam ra <b>Chợ Làng</b>, giao ở <b>Sạp thu mua</b>. Mỗi việc tốn <b>sức lực</b>: đứng nghỉ thì hồi nhanh hơn, nhấn <b>G</b> để ăn nông sản trong giỏ, vào nhà ngủ trên giường để hồi sức (giường và nội thất phải mua). Hoàn thành đơn hàng để <b>nâng cấp nhà</b> lên cấp 2, cấp 3 với nhiều kiểu nhà và giá khác nhau; nhà càng lớn càng có nhiều nội thất để mua. Ban đêm cả đội cùng lên giường thì qua sáng luôn. Thỉnh thoảng trời <b>mưa</b> (tự tưới cây giúp bạn, tạnh mưa có cầu vồng), có <b>cây vàng</b> hiếm (thu hoạch được thưởng lớn) và <b>khách đặc biệt</b> đặt hàng gấp có đếm giờ. Mua <b>chú chó giữ vườn</b> ở mục Nâng cấp để nó tự đuổi quạ. Hoàn thành đơn hàng để mở khóa các <b>khu đất mới</b> (chuồng gà, ruộng phía Tây, cánh đồng phía Bắc). Quạ sà xuống ăn cây: chạy tới vẫy tay đuổi đi!</p>
+    <div style="text-align:center"><button class="big" id="helpClose">Đã hiểu</button></div>
+  </div>
+</div>
+
+<div id="shopOv" class="ov" style="display:none">
+  <div class="panel card">
+    <h2 style="margin:0 0 4px" id="shopTitle">Cửa hàng nông trại</h2>
+    <div class="sub" id="shopCoins">Quỹ chung: 0 xu</div>
+    <div id="shopTabs"><button data-tab="tool">Dụng cụ</button><button data-tab="seed">Hạt giống</button><button data-tab="zone">Mở rộng đất</button><button data-tab="house">Nhà</button><button data-tab="furn">Nội thất</button><button data-tab="cos">Trang phục</button><button data-tab="upg">Nâng cấp</button><button data-tab="sup">Vật tư</button><button data-tab="deco">Trang trí</button><button data-tab="paint">Sơn nhà</button></div>
+    <div id="shopBody"><div id="shopList"></div><div id="shopPv"><div id="pvBox"><canvas id="pvCanvas"></canvas><canvas id="pvMap" width="440" height="300" style="display:none"></canvas></div><div id="pvName"></div><div id="pvDesc"></div><div id="pvHint"></div></div></div>
+    <div style="text-align:center;margin-top:10px"><button class="big" id="shopClose">Đóng</button></div>
+  </div>
+</div>
+
+<div id="setOv" class="ov" style="display:none">
+  <div class="panel card setPanel">
+    <h2>Cài đặt</h2>
+    <div class="setGrid">
+      <div>
+        <h3>Âm thanh &amp; điều khiển</h3>
+        <label class="slider"><span>Nhạc nền</span><input type="range" id="sMusic" min="0" max="100"><span id="oMusic"></span></label>
+        <label class="slider"><span>Hiệu ứng</span><input type="range" id="sSfx" min="0" max="100"><span id="oSfx"></span></label>
+        <label class="slider"><span>Độ nhạy chuột</span><input type="range" id="sSens" min="30" max="250"><span id="oSens"></span></label>
+        <h3>Giao diện</h3>
+        <div class="tg"><b>Góc nhìn</b><button id="sView"></button><span style="font-size:13px">phím V</span></div>
+        <label class="slider"><span>Khoảng cách camera</span><input type="range" id="sCam" min="25" max="70"><span id="oCam"></span></label>
+        <div class="tg"><b>Kiểu giao diện</b><button id="sHud"></button><span style="font-size:13px">phím H</span></div>
+        <div class="tg"><b>Bản đồ nhỏ</b><button id="sMini"></button><span style="font-size:13px">phím N</span></div>
+        <div class="tg"><b>Hiện FPS</b><button id="sShowFps"></button></div>
+        <p style="font-size:13px;margin:6px 0">Giữ <kbd>Tab</kbd> để xem danh sách người chơi và mã phòng. Nhấn <kbd>Esc</kbd> để hiện các nút mic, loa, cài đặt.</p>
+      </div>
+      <div>
+        <h3>Đồ họa</h3>
+        <div class="tg presets"><b>Mức có sẵn</b><button data-pre="0">Thấp</button><button data-pre="1">Vừa</button><button data-pre="2">Cao</button></div>
+        <label class="slider"><span>Độ phân giải</span><input type="range" id="sRes" min="50" max="150" step="5"><span id="oRes"></span></label>
+        <label class="slider"><span>Mật độ cỏ</span><input type="range" id="sGrass" min="0" max="4000" step="100"><span id="oGrass"></span></label>
+        <label class="slider"><span>Tầm nhìn xa</span><input type="range" id="sFar" min="40" max="200" step="5"><span id="oFar"></span></label>
+        <label class="slider"><span>Góc nhìn (FOV)</span><input type="range" id="sFov" min="55" max="100"><span id="oFov"></span></label>
+        <label class="slider"><span>Độ sáng</span><input type="range" id="sBright" min="60" max="140" step="5"><span id="oBright"></span></label>
+        <div class="tg"><b>Bóng đổ</b><button id="sShadow"></button></div>
+        <div class="tg"><b>Cây thật 3D</b><button id="sTrees"></button></div>
+        <div class="tg"><b>Bầu trời nét cao</b><button id="sSky"></button></div>
+        <div class="tg"><b>Giới hạn FPS</b><button id="sFpsLim"></button><span style="font-size:13px">30 FPS giúp máy mát, quạt êm</span></div>
+      </div>
+    </div>
+    <p style="font-size:13px;opacity:.8;margin:8px 0 0">Máy không có card đồ họa rời: nên dùng mức Thấp hoặc Vừa. Nếu bị giật, giảm Độ phân giải và Mật độ cỏ trước, rồi tắt Bóng đổ.</p>
+    <div style="text-align:center;margin-top:10px"><button class="big" id="setClose">Xong</button></div>
+  </div>
+</div>
+<div id="aboutOv" class="ov" style="display:none">
+  <div class="panel card">
+    <h2 style="margin:0 0 6px">Giới thiệu</h2>
+    <p>Trang Trại Bạn Thân là game nông trại hợp tác góc nhìn thứ nhất cho 1–5 người, mỗi người một máy, nói chuyện bằng mic hoặc chat ngay trong game.</p>
+    <p style="font-size:14px">Tài nguyên miễn phí từ Poly Haven (CC0): bầu trời đồng cỏ HDRI, vân cỏ, đất bùn, ván gỗ, ngói mái, thùng gỗ, thùng phuy và cây. Nông dân, gà, quạ, cây trồng được dựng bằng hình khối nhẹ để chạy tốt trên máy không có card đồ họa rời. Đồ họa: three.js. Mạng: PeerJS. Nhạc nền violin do máy tự tấu, giai điệu đồng quê viết riêng cho game.</p>
+    <div style="text-align:center"><button class="big" id="aboutClose">Đóng</button></div>
+  </div>
+</div>
+<div id="endOv" class="ov" style="display:none">
+  <div class="panel card">
+    <h1>Hoàn thành mùa vụ!</h1>
+    <div class="sub" id="endTime"></div>
+    <table><thead><tr><th>Nông dân</th><th>Thu hoạch</th><th>Tưới</th><th>Giao</th><th>Trứng</th><th>Đuổi quạ</th></tr></thead><tbody id="endBody"></tbody></table>
+    <div style="text-align:center;display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="big" id="againBtn">Chơi lại</button><button class="big" id="endClose" style="background:#fff">Ngắm trang trại</button></div>
+    <div class="sub" id="endNote" style="font-size:14px"></div>
+  </div>
+</div>
+
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
