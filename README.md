@@ -1,33 +1,30 @@
 # Trang Trại Bạn Thân 🌻
 
-Game nông trại 3D chơi cùng bạn bè (1–5 người) ngay trên trình duyệt.
+Game nông trại 3D chơi cùng bạn bè (1–5 người). Cài được như một ứng dụng riêng có biểu tượng.
 
 ## Cấu trúc thư mục
 
 ```
 trang-trai-ban-than/
-├── index.html      ← khung trang: giao diện, nút bấm, bảng menu
-├── css/
-│   └── style.css   ← toàn bộ màu sắc, bố cục, kiểu chữ
-├── js/
-│   └── game.js     ← toàn bộ code game (3D, nhân vật, nhiệm vụ, chơi mạng...)
-└── .vscode/        ← cài đặt gợi ý cho VS Code
+├── index.html            ← khung trang: giao diện, nút bấm, bảng menu
+├── manifest.webmanifest  ← thông tin ứng dụng: tên, biểu tượng, màu
+├── sw.js                 ← cho phép cài app và chơi một mình khi mất mạng
+├── css/style.css         ← màu sắc, bố cục, kiểu chữ
+├── js/game.js            ← toàn bộ code game
+├── js/app.js             ← nút "Cài game về máy"
+└── icons/                ← biểu tượng ứng dụng các cỡ
 ```
 
 ## Chạy thử trên máy (VS Code)
 
-1. Cài tiện ích **Live Server** (VS Code sẽ tự gợi ý khi mở thư mục này).
-2. Chuột phải vào `index.html` → **Open with Live Server**.
-3. Trình duyệt tự mở game. Sửa code rồi bấm Ctrl+S là trang tự tải lại.
+Cài tiện ích **Live Server**, chuột phải `index.html` → **Open with Live Server**.
+Không nhấp đúp mở `index.html` trực tiếp (trình duyệt sẽ chặn `js/game.js`).
 
-> Không mở `index.html` bằng cách nhấp đúp: trình duyệt chặn file `js/game.js` khi mở trực tiếp từ ổ đĩa, game sẽ không chạy. Luôn mở bằng Live Server (hoặc qua link GitHub Pages).
+## Cài game thành ứng dụng
 
-## Đưa lên GitHub Pages
+Sau khi đưa lên GitHub Pages, mở link bằng Edge hoặc Chrome rồi:
+- bấm nút **📲 Cài game về máy** ở màn hình chính, hoặc
+- bấm biểu tượng **Cài đặt ứng dụng** ở cuối thanh địa chỉ.
 
-Tải cả thư mục lên một repository (giữ nguyên cấu trúc `css/`, `js/`), rồi vào **Settings → Pages → Deploy from a branch → main → / (root) → Save**.
-
-## Thư viện dùng (tải tự động qua mạng)
-
-- three.js r160 (đồ họa 3D)
-- PeerJS 1.5.4 (chơi mạng ngang hàng)
-- Phông chữ Baloo 2 (Google Fonts)
+Game sẽ có biểu tượng trên Desktop và Start, mở trong cửa sổ riêng.
+Mỗi lần cập nhật game lên GitHub, ứng dụng đã cài tự nhận bản mới ở lần mở sau.
