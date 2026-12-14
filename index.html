@@ -5424,11 +5424,12 @@ function socEv(e){
 
 /* ---------- 5. chủ phòng rời → người khác lên làm chủ ---------- */
 function acceptConn(c){
-  c.on('open',()=>{conns[c.peer]=c;delete MIG.wait[c.peer];if(isHost)bcastRoster()});
+  c.on('open',()=>{if(!isHost)return;conns[c.peer]=c;delete MIG.wait[c.peer];bcastRoster()});
   c.on('data',o=>{if(!isHost)return;conns[c.peer]=c;delete MIG.wait[c.peer];hostRecv(c.peer,o)});
   c.on('close',()=>{if(isHost&&conns[c.peer]===c&&(meta[c.peer]||G.P[c.peer]))removePlayer(c.peer)});
   c.on('error',()=>{})}
-function attachHostPeer(pr){if(!pr||pr._hostOn)return;pr._hostOn=1;pr.on('connection',c=>{if(!isHost){try{c.close()}catch(e){}return}acceptConn(c)})}
+// mọi máy đều nhận kết nối sẵn: khi lên làm chủ phòng thì người khác nối vào được ngay (dữ liệu chỉ xử lý khi đã là chủ)
+function attachHostPeer(pr){if(!pr||pr._hostOn)return;pr._hostOn=1;pr.on('connection',c=>acceptConn(c))}
 function claimAlias(n){ // giữ nguyên mã phòng cũ để bạn mới vẫn vào được
   if(!isHost||!roomCode||roomCode.length!==5||n>25||!window.Peer||myId===PREFIX+roomCode)return;
   try{const a=new Peer(PREFIX+roomCode,ICE);MIG.alias=a;
@@ -5668,7 +5669,7 @@ function ufurnRows(row,up,Ls){const st=houseStyle(up),sk=st&&st.k,hasUp=sk==='H2
 {const _ue=updExtra;updExtra=function(dt,t){_ue(dt,t);updUpFurn(t)}}
 window.__ZB=o=>sendHost(o);window.__U={get cam(){return [camera.position.x,camera.position.y,camera.position.z,SET.view,SET.camDist]},UFURN,UFG,get fl(){return L.fl}};
 /* ---------- chẩn đoán máy: đang chạy app hay trình duyệt, card vẽ là gì, phiên bản game ---------- */
-const BUILD='20261214-1130';
+const BUILD='20261214-1208';
 const GPUINFO=(()=>{try{const gl=renderer.getContext();const e=gl.getExtension('WEBGL_debug_renderer_info');return String(e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER))}catch(e){return '?'}})();
 const SOFTGPU=/swiftshader|llvmpipe|software|basic render/i.test(GPUINFO);
 const APPMODE=['standalone','window-controls-overlay','minimal-ui'].some(m=>matchMedia('(display-mode: '+m+')').matches);
@@ -5695,15 +5696,6 @@ async function loadTurn(){
     const s=await r.json();if(Array.isArray(s)&&s.length){ICE.config.iceServers=ICE_BASE.concat(s);TURN_OK=true;return true}}catch(e){}
   ICE.config.iceServers=ICE_BASE.slice();TURN_OK=false;return false}
 {const _cr=createRoom;createRoom=async function(t){if(!t){status('Đang chuẩn bị kết nối…');await loadTurn()}return _cr(t)}}
-{const _jr=joinRoom;joinRoom=async function(){if(busy)return;status('Đang chuẩn bị kết nối…');await loadTurn();const r=_jr();watchJoin();return r}}
-// không vào được phòng: giải thích rõ lý do thay vì đứng im ở "Đã kết nối"
-function watchJoin(){const t0=performance.now();let warned=false;const iv=setInterval(()=>{
-  if(V){clearInterval(iv);return}
-  if(!busy){clearInterval(iv);if(warned&&!TURN_OK)status('Không vào được phòng: 2 máy khác mạng không nối thẳng được với nhau. Thử cho 2 máy dùng chung 1 Wi-Fi / phát Wi-Fi từ điện thoại, hoặc bật "Kết nối khác mạng" trong Cài đặt rồi thử lại.');return}
-  const pc=hostConn&&hostConn.peerConnection,st=pc&&(pc.iceConnectionState||pc.connectionState);
-  if((st==='failed'||performance.now()-t0>11000)&&!warned){warned=true;
-    status(TURN_OK?'Đang thử lại qua máy chủ trung gian… Nếu vẫn không vào được: nhờ chủ phòng tải lại trang, tạo phòng mới rồi gửi mã mới.'
-      :'Đã tìm thấy phòng nhưng 2 máy không nối thẳng được với nhau (thường do khác mạng: 4G, Wi-Fi nhà mạng). Cách nhanh: cho 2 máy dùng chung 1 Wi-Fi hoặc phát Wi-Fi từ 1 điện thoại. Cách lâu dài: bật "Kết nối khác mạng" trong Cài đặt.')}},1000)}
 // ô cài đặt TURN
 {const ref=$('#sShowFps');const row=ref&&ref.closest('.tg');if(row){const r=document.createElement('div');r.className='tg';r.style.cssText='display:block;font-size:13px;line-height:1.4';
   const c=TURNCFG()||{};const built=TURN_APP.indexOf('__')<0;
@@ -5718,6 +5710,108 @@ function watchJoin(){const t0=performance.now();let warned=false;const iv=setInt
     toast(ok?'✅ Máy chủ trung gian hoạt động! Tạo phòng / vào phòng lại là dùng được.':'❌ Không lấy được máy chủ trung gian. Kiểm tra lại App name và API Key.',3000)};
   if(TURNCFG())loadTurn().then(st)}}
 window.__NET={loadTurn,get ok(){return TURN_OK},ICE};
+
+/* ================== ĐƯỜNG DỰ PHÒNG QUA MÁY CHỦ TRUNG GIAN (MQTT công cộng, không cần đăng ký) ==================
+   Ưu tiên nối thẳng 2 máy (nhanh nhất). Sau ~5 giây không nối thẳng được thì tự chuyển dữ liệu qua máy chủ MQTT công cộng.
+   Chủ phòng luôn nghe ở cả 2 đường, nên dù cùng Wi-Fi hay khác mạng (4G, Wi-Fi trường...) đều vào được. */
+const RELAYS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+const RTOP=c=>'ttbt/v2/'+c;
+const enc8=new TextEncoder(),dec8=new TextDecoder();
+function mqLen(n){const o=[];do{let b=n%128;n=Math.floor(n/128);if(n>0)b|=128;o.push(b)}while(n>0);return o}
+function mqPkt(h,parts){let n=0;for(const p of parts)n+=p.length;const rl=mqLen(n),out=new Uint8Array(1+rl.length+n);out[0]=h;out.set(rl,1);let o=1+rl.length;for(const p of parts){out.set(p,o);o+=p.length}return out}
+function mqStr(s){const b=enc8.encode(s),o=new Uint8Array(2+b.length);o[0]=b.length>>8;o[1]=b.length&255;o.set(b,2);return o}
+class MQ{ // client MQTT 3.1.1 tối giản qua WebSocket (QoS 0)
+  constructor(url){this.url=url;this.ok=false;this.subs=new Set();this.onmsg=null;this.buf=new Uint8Array(0);this.pid=1;this.dead=false}
+  connect(){return new Promise((res,rej)=>{let ws;try{ws=new WebSocket(this.url,['mqtt'])}catch(e){rej(e);return}this.ws=ws;ws.binaryType='arraybuffer';
+    const to=setTimeout(()=>{rej('timeout');try{ws.close()}catch(e){}},7000);
+    ws.onopen=()=>{const id='ttbt_'+Math.random().toString(36).slice(2,12);ws.send(mqPkt(0x10,[mqStr('MQTT'),new Uint8Array([4,2,0,45]),mqStr(id)]))};
+    ws.onmessage=e=>{const d=new Uint8Array(e.data),nb=new Uint8Array(this.buf.length+d.length);nb.set(this.buf);nb.set(d,this.buf.length);this.buf=nb;this.parse(()=>{clearTimeout(to);this.ok=true;
+      for(const t of this.subs)this._sub(t);this.ping=setInterval(()=>{try{ws.send(new Uint8Array([0xC0,0]))}catch(e){}},20000);res(this)})};
+    ws.onerror=()=>{};ws.onclose=()=>{clearTimeout(to);const was=this.ok;this.ok=false;clearInterval(this.ping);if(!was)rej('closed');else if(this.onclose)this.onclose()}})}
+  parse(onAck){for(;;){const b=this.buf;if(b.length<2)return;let m=1,n=0,i=1,c;do{if(i>=b.length)return;c=b[i++];n+=(c&127)*m;m*=128}while(c&128);
+    if(b.length<i+n)return;const ty=b[0]>>4,body=b.subarray(i,i+n);this.buf=b.slice(i+n);
+    if(ty===2){if(body[1]===0)onAck();else{try{this.ws.close()}catch(e){}}}
+    else if(ty===3){const q=(b[0]>>1)&3,tl=(body[0]<<8)|body[1],topic=dec8.decode(body.subarray(2,2+tl));const off=2+tl+(q?2:0);if(this.onmsg){try{this.onmsg(topic,dec8.decode(body.subarray(off)))}catch(e){}}}}}
+  _sub(t){if(!this.ok)return;this.pid=(this.pid%60000)+1;this.ws.send(mqPkt(0x82,[new Uint8Array([this.pid>>8,this.pid&255]),mqStr(t),new Uint8Array([0])]))}
+  sub(t){this.subs.add(t);this._sub(t)}
+  pub(t,s){if(!this.ok)return false;try{this.ws.send(mqPkt(0x30,[mqStr(t),enc8.encode(s)]));return true}catch(e){return false}}
+  close(){this.dead=true;try{this.ws.send(new Uint8Array([0xE0,0]));this.ws.close()}catch(e){}}}
+// ---- phía chủ phòng: nghe ở mọi máy chủ trung gian ----
+const RH={mqs:[],code:'',on:false};
+function relayConn(id,mq){return{peer:id,open:true,relay:true,mq,last:performance.now(),lastSt:0,
+  send(o){if(!this.open)return;const now=performance.now();if(o&&o.t==='st'){if(now-this.lastSt<150)return;this.lastSt=now}this.mq.pub(RTOP(RH.code)+'/c/'+this.peer,JSON.stringify(o))},
+  close(){this.open=false},on(){}}}
+function relayHostMsg(mq,topic,str){let m;try{m=JSON.parse(str)}catch(e){return}if(!m||!m.f||!m.d||!isHost)return;const id=String(m.f).slice(0,64);
+  if(m.d.t==='bye'){const c=conns[id];if(c&&c.relay){c.open=false;if(meta[id]||G.P[id])removePlayer(id,1)}return}
+  let c=conns[id];if(c&&!c.relay&&c.open)return; // đang nối thẳng thì bỏ qua bản trùng
+  if(!c||!c.relay||c.mq!==mq){c=relayConn(id,mq);conns[id]=c;delete MIG.wait[id];if(meta[id])bcastRoster()}
+  c.last=performance.now();c.open=true;hostRecv(id,m.d)}
+async function startHostRelay(){if(!isHost||!roomCode||roomCode.length!==5)return;if(RH.on&&RH.code===roomCode)return;
+  RH.mqs.forEach(m=>m.close());RH.mqs=[];RH.code=roomCode;RH.on=true;
+  for(const url of RELAYS){const go=async(tries)=>{if(!RH.on||RH.code!==roomCode||!isHost)return;const mq=new MQ(url);
+      mq.onmsg=(t,s)=>relayHostMsg(mq,t,s);mq.onclose=()=>{RH.mqs=RH.mqs.filter(x=>x!==mq);if(!mq.dead)setTimeout(()=>go(0),3000)};mq.sub(RTOP(roomCode)+'/h');
+      try{await mq.connect();RH.mqs.push(mq)}catch(e){setTimeout(()=>go(tries+1),Math.min(30000,4000*(tries+1)))}};go(0)}}
+// người dùng đường trung gian im lặng >12 giây coi như đã rời
+setInterval(()=>{if(!isHost)return;const now=performance.now();for(const id in conns){const c=conns[id];if(c&&c.relay&&now-c.last>12000){c.open=false;if(meta[id]||G.P[id])removePlayer(id,1);else delete conns[id]}}},2000);
+{const _rp=removePlayer;removePlayer=function(id,force){const c=conns[id];if(!force&&c&&c.relay&&c.open&&performance.now()-c.last<10000)return;_rp(id)}}
+{const _cr=createRoom;createRoom=async function(t){const r=await _cr(t);const iv=setInterval(()=>{if(isHost&&myId&&roomCode.length===5){clearInterval(iv);startHostRelay()}else if(!busy&&!myId)clearInterval(iv)},300);return r}}
+{const _bh=becomeHost;becomeHost=function(old){const ok=_bh(old);if(ok)startHostRelay();return ok}}
+// ---- phía người vào phòng ----
+const RC={mq:null,lastRx:0};
+function relayClientConn(mq,code){const hs=[];const c={open:true,relay:true,peer:'relay',mq,lastIn:0,
+  send(o){if(o&&o.t==='in'){const now=performance.now();if(now-this.lastIn<100)return;this.lastIn=now}mq.pub(RTOP(code)+'/h',JSON.stringify({f:myId,d:o}))},
+  close(){if(!this.open)return;this.send({t:'bye'});this.open=false},on(ev,fn){if(ev==='data')hs.push(fn);if(ev==='close')this._cl=fn}};
+  mq.onmsg=(t,s)=>{RC.lastRx=performance.now();let o;try{o=JSON.parse(s)}catch(e){return}for(const f of hs)f(o)};
+  mq.onclose=()=>{c.open=false;if(c._cl)c._cl()};return c}
+async function relayJoin(code,onOk,onFail){
+  for(const url of RELAYS){const mq=new MQ(url);mq.sub(RTOP(code)+'/c/'+myId);try{await mq.connect()}catch(e){continue}
+    if(V){mq.close();return}
+    RC.mq=mq;const c=relayClientConn(mq,code);onOk(c,url);return}
+  onFail()}
+joinRoom=async function(){
+  if(busy)return;readMe();ac();const code=$('#codeIn').value.trim().toUpperCase();
+  if(code.length!==5){status('Mã phòng gồm 5 ký tự.');return}
+  busy=true;roomCode=code;status('Đang chuẩn bị kết nối…');await loadTurn();
+  let via='',relayTried=false,p2p=null;const t0=performance.now();
+  const fail=m=>{if(V)return;busy=false;status(m);try{p2p&&p2p.close()}catch(e){}try{peer&&peer.destroy()}catch(x){}peer=null;myId=null;hostConn=null;if(RC.mq){RC.mq.close();RC.mq=null}};
+  const use=(c,kind)=>{c.on('data',o=>{if(hostConn!==c)return;if(o&&o.t==='st'&&!V){onMsg(o);enterRoom();if(kind==='relay')setTimeout(()=>toast('🌐 Đang chơi qua máy chủ trung gian (khác mạng). Mic thoại có thể không dùng được.',3500),1500);return}onMsg(o)});
+    c.on('close',()=>{if(hostConn!==c||!V)return;if(kind==='relay')relayReconnect(code,0);else lost('Chủ phòng đã thoát hoặc mất kết nối.')})};
+  const hello=c=>c.send({t:'hello',name:me.name,color:me.color,hair:me.hair,look:me.look||''});
+  const tryRelay=()=>{if(relayTried||V)return;relayTried=true;status('Đang vào phòng '+code+' qua máy chủ trung gian…');
+    if(!myId)myId='r'+Math.random().toString(36).slice(2,11);
+    relayJoin(code,c=>{if(V)return;try{p2p&&p2p.close()}catch(e){}hostConn=c;via='relay';use(c,'relay');hello(c);
+        setTimeout(()=>{if(!V&&hostConn===c){hello(c);setTimeout(()=>{if(!V&&hostConn===c)fail('Không tìm thấy phòng '+code+'. Kiểm tra lại mã, hoặc nhờ chủ phòng giữ game mở (đừng thu nhỏ quá lâu).')},7000)}},4000)},
+      ()=>fail('Không kết nối được máy chủ trung gian. Kiểm tra Internet, tắt VPN / chặn quảng cáo rồi thử lại.'))};
+  setTimeout(()=>{if(!V&&!relayTried)tryRelay()},6000);
+  try{await ensurePeer()}catch(e){tryRelay();return}
+  status('Đang tìm phòng '+code+'…');
+  try{peer=new Peer(ICE)}catch(e){tryRelay();return}
+  peer.on('open',id=>{if(V&&via==='relay')return;if(!myId||!relayTried)myId=id;if(relayTried)return;status('Đã thấy phòng '+code+', đang nối 2 máy…');
+    p2p=peer.connect(PREFIX+code,{serialization:'json'});
+    p2p.on('open',()=>{if(relayTried&&hostConn&&hostConn.relay){try{p2p.close()}catch(e){}return}hostConn=p2p;via='p2p';use(p2p,'p2p');hello(p2p)});
+    p2p.on('error',()=>tryRelay());
+    const iv=setInterval(()=>{if(V||relayTried){clearInterval(iv);return}const pc=p2p.peerConnection,st=pc&&(pc.iceConnectionState||pc.connectionState);if(st==='failed'){clearInterval(iv);tryRelay()}},500)});
+  peer.on('error',e=>{if(V)return;if(e&&e.type==='peer-unavailable'){tryRelay();return}if(!myId||relayTried)return;tryRelay()});
+  setupCalls();attachHostPeer(peer);peer.on('disconnected',()=>{try{peer&&!peer.destroyed&&peer.reconnect()}catch(e){}});
+  setTimeout(()=>{if(!V&&busy&&!relayTried)tryRelay()},9000);
+  setTimeout(()=>{if(!V&&busy)fail('Không vào được phòng '+code+'. Kiểm tra lại mã, nhờ chủ phòng giữ game mở, hoặc thử lại sau ít phút.')},32000)};
+// đổi chủ phòng khi đang chơi qua đường trung gian: chỉ cần chào lại chủ mới (nghe cùng mã phòng)
+{const _rt=reconnectTo;reconnectTo=function(nh,tries){if(RC.mq&&RC.mq.ok&&(hostConn==null||hostConn.relay)){RC.lastRx=performance.now()+6000;const c=relayClientConn(RC.mq,roomCode);hostConn=c;hostId=nh;
+    c.on('data',o=>{if(hostConn===c)onMsg(o)});c.on('close',()=>{if(hostConn===c&&V)lost('Mất kết nối máy chủ trung gian.')});
+    setTimeout(()=>{c.send({t:'hello',name:me.name,color:me.color,hair:me.hair,look:me.look||''});MIG.busy=false;toast('✅ Đã nối lại, chủ phòng mới là '+nmOf(nh)+' 👑',2600)},2500);return}
+  return _rt(nh,tries)}}
+addEventListener('pagehide',()=>{if(hostConn&&hostConn.relay)hostConn.close()});
+window.__NET.relay={RH,RC,MQ,startHostRelay};
+
+// mất kết nối tới máy chủ trung gian (mạng chập chờn): tự nối lại, không coi là chủ phòng rời
+async function relayReconnect(code,tries){if(!V||isHost)return;if(tries>4){lost('Mất kết nối mạng.');return}
+  for(const url of RELAYS){const mq=new MQ(url);mq.sub(RTOP(code)+'/c/'+myId);try{await mq.connect()}catch(e){continue}
+    RC.mq=mq;RC.lastRx=performance.now();const c=relayClientConn(mq,code);hostConn=c;
+    c.on('data',o=>{if(hostConn===c)onMsg(o)});c.on('close',()=>{if(hostConn===c&&V)relayReconnect(code,0)});
+    c.send({t:'hello',name:me.name,color:me.color,hair:me.hair,look:me.look||''});toast('🔄 Đã nối lại mạng',1500);return}
+  setTimeout(()=>relayReconnect(code,tries+1),3000)}
+// chủ phòng im lặng quá lâu (đã đóng game / mất mạng) → xử lý như chủ phòng rời
+setInterval(()=>{if(isHost||!V||!hostConn||!hostConn.relay||MIG.busy)return;if(performance.now()-RC.lastRx>9000){RC.lastRx=performance.now();hostConn.open=false;lost('Chủ phòng đã thoát hoặc mất kết nối.')}},1000);
 /* ================== GỘP VẬT THỂ ĐỨNG YÊN ĐỂ GIẢM TẢI ==================
    Thế giới có hàng nghìn khối nhỏ (cột, hàng rào, mái, biển, cây...). Mỗi khối là 1 lệnh vẽ, làm máy nóng và giật.
    Khi game đã dựng xong, gộp các khối đứng yên cùng chất liệu trong cùng một ô 24m thành 1 khối duy nhất.
