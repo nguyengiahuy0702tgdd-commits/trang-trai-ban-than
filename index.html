@@ -5440,7 +5440,9 @@ setInterval(()=>{if(!isHost||!V||V.s<1||G.stage!==1)return;let open=0;for(const 
   let g;try{g=JSON.stringify(G)}catch(e){return}const m={t:'mig',g};for(const id in conns){const c=conns[id];if(c&&c.open){try{c.send(m)}catch(e){}}}},3000);
 function becomeHost(old){
   if(!MIG.g)return false;let g;try{g=JSON.parse(MIG.g)}catch(e){return false}
-  for(const k in g)G[k]=g[k];delete G.P[old];
+  for(const k in g)G[k]=g[k];
+  if(G.P[old]&&MIG.oldName){G.LEFT=G.LEFT||{};const r={};for(const k in G.P[old])if(!PSKIP.has(k))r[k]=G.P[old][k];G.LEFT[String(MIG.oldName).trim().toLowerCase()]=r}// chủ cũ quay lại thì chơi tiếp đúng chỗ
+  delete G.P[old];
   for(const id in G.P)if(!meta[id])delete G.P[id];
   for(const id in meta)if(!G.P[id])addPlayer(id);
   const mp=G.P[myId];if(mp){mp.x=L.x;mp.z=L.z;mp.yaw=L.yaw;mp.hid=0}
@@ -5462,13 +5464,14 @@ function reconnectTo(nh,tries){
   c.on('data',o=>onMsg(o));
   c.on('close',()=>{if(hostConn===c&&V)lost('Chủ phòng đã thoát hoặc mất kết nối.')});
   c.on('error',()=>{});
-  setTimeout(()=>{if(hostConn===c&&!c.open){if(tries<10)reconnectTo(nh,tries+1);else{MIG.busy=false;_lostOld('Không nối lại được với chủ phòng mới '+nmOf(nh)+'.')}}},2500)}
+  setTimeout(()=>{if(hostConn===c&&!c.open){if(tries<6)reconnectTo(nh,tries+1);else{ // người được chọn cũng đã rời → thử người tiếp theo
+    MIG.busy=false;delete meta[nh];hostId=nh;if(!migrate())_lostOld('Không nối lại được với chủ phòng mới '+nmOf(nh)+'.')}}},2500)}
 function migrate(){
   if(!V||V.s<1||!peer||peer.destroyed||isHost)return false;
   const old=hostId,ids=Object.keys(meta).filter(id=>id!==old);if(!ids.length||!ids.includes(myId))return false;
   const nh=ids[0],oldName=nmOf(old);
   if(nh===myId&&!MIG.g)return false;
-  MIG.busy=true;delete meta[old];
+  MIG.busy=true;MIG.oldName=(meta[old]||{}).name||'';delete meta[old];
   addLog(null,null,oldName+' (chủ phòng) đã rời. '+(nh===myId?'Bạn':nmOf(nh))+' lên làm chủ phòng, game vẫn tiếp tục!');
   banner('👑 '+(nh===myId?'Bạn là chủ phòng mới':nmOf(nh)+' là chủ phòng mới'),2600);
   if(nh===myId){const ok=becomeHost(old);MIG.busy=false;return ok}
@@ -5477,7 +5480,7 @@ const _lostOld=lost;
 // chủ phòng đang rời: không xử lý "người khác rời" nữa (tránh báo nhầm cho những người còn lại)
 {const _rp=removePlayer;removePlayer=function(id){if(MIG.leaving)return;_rp(id)}}
 addEventListener('pagehide',()=>{MIG.leaving=1});addEventListener('beforeunload',()=>{MIG.leaving=1});
-function leaveRoomNow(){MIG.leaving=1;for(const id in conns){try{conns[id].close()}catch(e){}}try{peer&&peer.destroy()}catch(e){}}
+function leaveRoomNow(){MIG.leaving=1;try{hostConn&&hostConn.close()}catch(e){}for(const id in conns){try{conns[id].close()}catch(e){}}try{peer&&peer.destroy()}catch(e){}}
 lost=function(m){if(MIG.busy)return;if(!isHost&&migrate())return;_lostOld(m)};
 
 /* ---------- 6. người ngồi sau xe: bám chặt yên sau trên mọi máy ---------- */
@@ -5668,7 +5671,7 @@ function ufurnRows(row,up,Ls){const st=houseStyle(up),sk=st&&st.k,hasUp=sk==='H2
 {const _ue=updExtra;updExtra=function(dt,t){_ue(dt,t);updUpFurn(t)}}
 window.__ZB=o=>sendHost(o);window.__U={get cam(){return [camera.position.x,camera.position.y,camera.position.z,SET.view,SET.camDist]},UFURN,UFG,get fl(){return L.fl}};
 /* ---------- chẩn đoán máy: đang chạy app hay trình duyệt, card vẽ là gì, phiên bản game ---------- */
-const BUILD='20261214-1917';
+const BUILD='20261214-1953';
 const GPUINFO=(()=>{try{const gl=renderer.getContext();const e=gl.getExtension('WEBGL_debug_renderer_info');return String(e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER))}catch(e){return '?'}})();
 const SOFTGPU=/swiftshader|llvmpipe|software|basic render/i.test(GPUINFO);
 const APPMODE=['standalone','window-controls-overlay','minimal-ui'].some(m=>matchMedia('(display-mode: '+m+')').matches);
@@ -5850,6 +5853,36 @@ FITSEL.push('#emoOv');
 #emoOv button:hover{background:#fff1c4;transform:scale(1.05)}#emoOv button b{font-size:32px;line-height:1.1}#emoOv button span{font-size:13px;font-weight:700}
 #emoOv button kbd{position:absolute;top:4px;left:6px;font-size:11px}`;document.head.appendChild(st)}
 window.__IN={openEmo,get emoOpen(){return EOV.style.display!=='none'},get mic(){return !!micStream}};
+/* ================== VÀO LẠI PHÒNG ĐANG CHƠI ==================
+   - Ai thoát rồi vào lại (cùng tên) thì tiếp tục đúng chỗ cũ: vị trí, giỏ đồ, hạt giống, nhiệm vụ… (kể cả sau khi đổi chủ phòng)
+   - Bản "ma" của người vừa rớt mạng (chưa kịp báo rời) được thay bằng người mới vào, không bị 2 người trùng tên
+   - Nhớ mã phòng gần nhất để vào lại cho nhanh */
+const nkey=n=>String(n||'').trim().toLowerCase();
+const PTRANS=['vh','dn','jy','sleep','idle','pas','hid','lastE','cd','sw'];
+function cleanRestored(p){for(const k of PTRANS)if(k in p)p[k]=k==='pas'?'':0;p.lx=p.x;p.lz=p.z;p._ox=p.x;p._oz=p.z}
+{const _rs=restorePlayer;restorePlayer=function(p,id){_rs(p,id);if(SAVEDP&&meta[id]&&SAVEDP[meta[id].name])cleanRestored(p)}}
+function stashPlayer(id){const p=G.P[id],m=meta[id];if(!p||!m||G.stage!==1)return;G.LEFT=G.LEFT||{};const r={};for(const k in p)if(!PSKIP.has(k))r[k]=p[k];G.LEFT[nkey(m.name)]=r}
+{const _rp=removePlayer;removePlayer=function(id,force){const had=!!G.P[id];if(isHost&&had)stashPlayer(id);_rp(id,force);if(G.P[id]&&G.LEFT&&meta[id])delete G.LEFT[nkey(meta[id].name)]}}
+{const _ap=addPlayer;addPlayer=function(id){_ap(id);const m=meta[id],p=G.P[id];if(!m||!p||!G.LEFT)return;const k=nkey(m.name),r=G.LEFT[k];if(!r)return;
+  for(const f in r)if(!PSKIP.has(f))p[f]=r[f];cleanRestored(p);delete G.LEFT[k];
+  sendTo(id,{t:'tp',s:G.tpSeq,pos:{[id]:[p.x,p.z,p.yaw||0]}});setTimeout(()=>{if(meta[id])bcast({t:'sys',m:'👋 '+m.name+' đã quay lại, chơi tiếp từ chỗ cũ!'})},300)}}
+const LASTRX={};
+{const _hr=hostRecv;hostRecv=function(id,o){
+  const now=performance.now(),prev=LASTRX[id];LASTRX[id]=now;
+  if(o&&o.t==='hello'&&!meta[id]){const nm=nkey(cleanName(o.name));
+    for(const g in meta){if(g===id||g===myId||nkey(meta[g].name)!==nm)continue;const cg=conns[g];if(cg&&cg.open&&now-(LASTRX[g]||0)<2500)continue;
+      // người cùng tên đang "treo" (rớt mạng chưa báo) → thay bằng kết nối mới, giữ nguyên đồ đạc
+      stashPlayer(g);const c=conns[g];delete conns[g];delete meta[g];delete G.P[g];try{c&&c.close&&c.close()}catch(e){}}
+  }
+  void prev;_hr(id,o)}}
+// ---- nhớ mã phòng gần nhất ----
+setInterval(()=>{if(V&&roomCode&&roomCode.length===5){try{localStorage.setItem('ttbt-lastroom',JSON.stringify({code:roomCode,at:Date.now(),host:isHost,n:Object.keys(meta).length}))}catch(e){}}},5000);
+{try{const r=JSON.parse(localStorage.getItem('ttbt-lastroom')||'null');const ci=$('#codeIn');
+  if(r&&r.code&&ci&&Date.now()-r.at<12*3600e3&&r.n>1){const d=document.createElement('div');d.id='lastRoom';
+    d.style.cssText='margin-top:6px;font-size:13px;line-height:1.35;cursor:pointer;color:#ffe08a;text-align:center';
+    d.innerHTML='↩️ Phòng vừa chơi: <b style="letter-spacing:2px">'+r.code+'</b> (bấm để điền mã)<br><small style="opacity:.8">Bạn bè còn trong phòng thì vào lại bằng mã này để chơi tiếp cùng nhau.'+(r.host?' Đừng tạo phòng mới, kẻo mỗi người một phòng.':'')+'</small>';
+    d.onclick=()=>{ci.value=r.code;ci.focus()};ci.after(d)}}catch(e){}}
+window.__RJ={get LEFT(){return G.LEFT}};
 /* ================== GỘP VẬT THỂ ĐỨNG YÊN ĐỂ GIẢM TẢI ==================
    Thế giới có hàng nghìn khối nhỏ (cột, hàng rào, mái, biển, cây...). Mỗi khối là 1 lệnh vẽ, làm máy nóng và giật.
    Khi game đã dựng xong, gộp các khối đứng yên cùng chất liệu trong cùng một ô 24m thành 1 khối duy nhất.
