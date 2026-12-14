@@ -5668,7 +5668,7 @@ function ufurnRows(row,up,Ls){const st=houseStyle(up),sk=st&&st.k,hasUp=sk==='H2
 {const _ue=updExtra;updExtra=function(dt,t){_ue(dt,t);updUpFurn(t)}}
 window.__ZB=o=>sendHost(o);window.__U={get cam(){return [camera.position.x,camera.position.y,camera.position.z,SET.view,SET.camDist]},UFURN,UFG,get fl(){return L.fl}};
 /* ---------- chẩn đoán máy: đang chạy app hay trình duyệt, card vẽ là gì, phiên bản game ---------- */
-const BUILD='20261213-1829';
+const BUILD='20261214-1130';
 const GPUINFO=(()=>{try{const gl=renderer.getContext();const e=gl.getExtension('WEBGL_debug_renderer_info');return String(e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER))}catch(e){return '?'}})();
 const SOFTGPU=/swiftshader|llvmpipe|software|basic render/i.test(GPUINFO);
 const APPMODE=['standalone','window-controls-overlay','minimal-ui'].some(m=>matchMedia('(display-mode: '+m+')').matches);
@@ -5681,6 +5681,43 @@ if(SOFTGPU){let shown=0;setInterval(()=>{if(shown||!V||V.s<1)return;shown=1;
   addLog(null,null,'⚠️ '+BRW+' đang vẽ game bằng CPU vì tăng tốc phần cứng bị tắt, nên rất lag. Mở '+(BRW==='Edge'?'edge':'chrome')+'://settings/system, bật "Sử dụng tăng tốc đồ họa khi có sẵn", rồi tắt hẳn và mở lại '+BRW+'.');
   banner('⚠️ Game đang chạy bằng CPU, xem hướng dẫn ở khung chat',5000)},1500)}
 window.__DIAG={GPUINFO,SOFTGPU,APPMODE,BRW,BUILD};
+/* ================== KẾT NỐI KHÁC MẠNG (TURN) ==================
+   Chỉ dùng STUN thì 2 máy ở 2 mạng khác nhau (4G, Wi-Fi nhà mạng có NAT kép...) nhiều khi không "bắt tay" được với nhau:
+   hiện "Đã kết nối" (tới máy chủ ghép phòng) nhưng không vào được phòng. TURN là máy chủ trung gian chuyển tiếp dữ liệu
+   khi 2 máy không nối thẳng được. Dùng Open Relay (Metered) miễn phí 20 GB/tháng. */
+const TURN_APP='__TURN_APP__',TURN_KEY='__TURN_KEY__';
+const TURNCFG=()=>{try{const c=JSON.parse(localStorage.getItem('ttbt-turn')||'null');if(c&&c.app&&c.key)return c}catch(e){}return TURN_APP.indexOf('__')<0&&TURN_KEY.indexOf('__')<0?{app:TURN_APP,key:TURN_KEY}:null};
+const ICE_BASE=ICE.config.iceServers.slice();let TURN_OK=false;
+async function loadTurn(){
+  const c=TURNCFG();if(!c){ICE.config.iceServers=ICE_BASE.slice();TURN_OK=false;return false}
+  try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),5000);
+    const r=await fetch('https://'+c.app.replace(/^https?:\/\//,'').replace(/\.metered\.live.*$/,'')+'.metered.live/api/v1/turn/credentials?apiKey='+encodeURIComponent(c.key),{signal:ctl.signal});clearTimeout(t);
+    const s=await r.json();if(Array.isArray(s)&&s.length){ICE.config.iceServers=ICE_BASE.concat(s);TURN_OK=true;return true}}catch(e){}
+  ICE.config.iceServers=ICE_BASE.slice();TURN_OK=false;return false}
+{const _cr=createRoom;createRoom=async function(t){if(!t){status('Đang chuẩn bị kết nối…');await loadTurn()}return _cr(t)}}
+{const _jr=joinRoom;joinRoom=async function(){if(busy)return;status('Đang chuẩn bị kết nối…');await loadTurn();const r=_jr();watchJoin();return r}}
+// không vào được phòng: giải thích rõ lý do thay vì đứng im ở "Đã kết nối"
+function watchJoin(){const t0=performance.now();let warned=false;const iv=setInterval(()=>{
+  if(V){clearInterval(iv);return}
+  if(!busy){clearInterval(iv);if(warned&&!TURN_OK)status('Không vào được phòng: 2 máy khác mạng không nối thẳng được với nhau. Thử cho 2 máy dùng chung 1 Wi-Fi / phát Wi-Fi từ điện thoại, hoặc bật "Kết nối khác mạng" trong Cài đặt rồi thử lại.');return}
+  const pc=hostConn&&hostConn.peerConnection,st=pc&&(pc.iceConnectionState||pc.connectionState);
+  if((st==='failed'||performance.now()-t0>11000)&&!warned){warned=true;
+    status(TURN_OK?'Đang thử lại qua máy chủ trung gian… Nếu vẫn không vào được: nhờ chủ phòng tải lại trang, tạo phòng mới rồi gửi mã mới.'
+      :'Đã tìm thấy phòng nhưng 2 máy không nối thẳng được với nhau (thường do khác mạng: 4G, Wi-Fi nhà mạng). Cách nhanh: cho 2 máy dùng chung 1 Wi-Fi hoặc phát Wi-Fi từ 1 điện thoại. Cách lâu dài: bật "Kết nối khác mạng" trong Cài đặt.')}},1000)}
+// ô cài đặt TURN
+{const ref=$('#sShowFps');const row=ref&&ref.closest('.tg');if(row){const r=document.createElement('div');r.className='tg';r.style.cssText='display:block;font-size:13px;line-height:1.4';
+  const c=TURNCFG()||{};const built=TURN_APP.indexOf('__')<0;
+  r.innerHTML='<b>Kết nối khác mạng</b> <span id="turnSt"></span><br>'+(built?'<small>Game đã có sẵn máy chủ trung gian, không cần làm gì thêm.</small>':
+    '<small>Dùng khi bạn bè ở mạng khác vào phòng không được. Lấy miễn phí ở metered.ca (mục TURN Server → App name + API Key).</small><br>'+
+    '<input id="turnApp" placeholder="App name (vd: trangtrai)" style="width:150px" value="'+(c.app||'')+'"> <input id="turnKey" placeholder="API Key" style="width:200px" value="'+(c.key||'')+'"> <button id="turnSave">Lưu & thử</button>');
+  row.parentNode.appendChild(r);
+  const st=()=>{const e=$('#turnSt');if(e)e.textContent=TURNCFG()?(TURN_OK?'✅ đang bật':'⏳ chưa thử'):'⚪ chưa bật'};st();
+  const b=$('#turnSave');if(b)b.onclick=async()=>{const app=$('#turnApp').value.trim(),key=$('#turnKey').value.trim();
+    if(!app||!key){localStorage.removeItem('ttbt-turn');TURN_OK=false;st();toast('Đã tắt kết nối khác mạng.',1500);return}
+    localStorage.setItem('ttbt-turn',JSON.stringify({app,key}));$('#turnSt').textContent='⏳ đang thử…';const ok=await loadTurn();st();
+    toast(ok?'✅ Máy chủ trung gian hoạt động! Tạo phòng / vào phòng lại là dùng được.':'❌ Không lấy được máy chủ trung gian. Kiểm tra lại App name và API Key.',3000)};
+  if(TURNCFG())loadTurn().then(st)}}
+window.__NET={loadTurn,get ok(){return TURN_OK},ICE};
 /* ================== GỘP VẬT THỂ ĐỨNG YÊN ĐỂ GIẢM TẢI ==================
    Thế giới có hàng nghìn khối nhỏ (cột, hàng rào, mái, biển, cây...). Mỗi khối là 1 lệnh vẽ, làm máy nóng và giật.
    Khi game đã dựng xong, gộp các khối đứng yên cùng chất liệu trong cùng một ô 24m thành 1 khối duy nhất.
