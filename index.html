@@ -252,14 +252,14 @@ body.inworld #chat:focus-within #chatHint{display:none}
 <div id="chat" class="hud card" style="display:none">
   <div id="log"></div>
   <input id="chatIn" maxlength="120" placeholder="Gõ tin nhắn rồi nhấn Enter…" autocomplete="off">
-  <div id="chatHint"><kbd>Enter</kbd> chat · <kbd>J</kbd> nhảy múa & biểu cảm · <kbd>Z X C B</kbd> biểu cảm nhanh · <kbd>Space</kbd> nhảy cao · <kbd>I</kbd> 📷 chụp ảnh · <kbd>L</kbd> nhiệm vụ</div>
+  <div id="chatHint"><kbd>Enter</kbd> chat · <kbd>J</kbd> nhảy múa · <kbd>Z</kbd> biểu cảm · <kbd>T</kbd> mic · <kbd>Space</kbd> nhảy cao · <kbd>I</kbd> 📷 chụp ảnh · <kbd>L</kbd> nhiệm vụ</div>
 </div>
 <div id="hotbar" class="hud" style="display:none">
   <div id="inv" class="card"><span>Sức lực</span><div id="enBar"><div id="enFill"></div></div><span id="enTxt"></span><span>Bình tưới</span><div id="waterBar"><div id="waterFill"></div></div><span id="waterTxt">0</span><span id="bagTxt">Giỏ trống</span></div>
   <div id="slots"></div>
 </div>
 <div id="tools" class="hud" style="display:none">
-  <button id="micBtn" class="off" title="Bật/tắt mic (K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Mic: Tắt</span></button>
+  <button id="micBtn" class="off" title="Bật/tắt mic (T)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Mic: Tắt</span></button>
   <button id="spkBtn" class="on" title="Nghe giọng bạn bè"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg><span>Loa: Bật</span></button>
   <button id="toolSet">Cài đặt</button>
   <button id="helpBtn">Phím</button>
@@ -2157,7 +2157,7 @@ addEventListener('keydown',e=>{
     else if(e.key==='Escape')ae.blur();return}
   if(ae&&ae.tagName==='INPUT')return;
   if(e.key==='Enter'){try{document.exitPointerLock()}catch(x){}ci.focus();e.preventDefault();return}
-  if(!inW){if(e.code==='KeyM'&&!e.repeat)toggleMic();return}
+  if(!inW){if((e.code==='KeyM'||e.code==='KeyT')&&!e.repeat)toggleMic();return}
   if(e.code==='Tab'){e.preventDefault();document.body.classList.add('showTab');return}
   if(e.code==='KeyH'&&!e.repeat){SET.hud=SET.hud==='compact'?'full':SET.hud==='full'?'none':'compact';saveSet();applyHud();toast('Giao diện: '+HUDN[SET.hud],1500);return}
   if(e.code==='KeyN'&&!e.repeat){SET.mini=!SET.mini;saveSet();applyHud();return}
@@ -2178,9 +2178,8 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyV'){SET.view=SET.view==='fp'?'tp':'fp';CAM.pitch=SET.view==='fp'?.1:.38;saveSet();if($('#sView'))updSetOut();toast('Góc nhìn: '+(SET.view==='fp'?'thứ nhất':'thứ ba'),1400)}
   if(e.code==='KeyQ')doPing();
   if(e.code==='KeyR')cycleSeed();
-  if(e.code==='KeyK')toggleMic();
+  if(e.code==='KeyT'||e.code==='KeyK')toggleMic();
   const n=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0'].indexOf(e.code);if(n>=0){const L2=hotItems();if(L2[n]!==undefined)selItem(L2[n])}
-  const em=['KeyZ','KeyX','KeyC','KeyB','KeyT','KeyY','KeyU'].indexOf(e.code);if(em>=0)sendHost({t:'emo',e:em});
   if(e.code==='KeyG')sendHost({t:'eat'});
 });
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Tab')document.body.classList.remove('showTab')});
@@ -2366,7 +2365,7 @@ function updateHud(){
     if(p[10]){const n=V.P.filter(q=>q[10]).length;$('#sleepTxt').textContent=isNightH(V.hr)?(n<V.P.length?'Đang chờ cả đội cùng ngủ ('+n+'/'+V.P.length+') để qua đêm…':'Cả đội đang ngủ…'):'Đang ngủ trưa, hồi sức lực '+p[9]+'/'+V.mx}}
   updSlots();
   const sb=$('#startBtn');sb.style.display=isHost&&V.s===2?'block':'none';
-  $('#lockHint').style.display=!locked()&&document.activeElement!==$('#chatIn')&&['#helpOv','#endOv','#setOv','#shopOv','#pauseOv','#questOv','#photoOv','#giftOv','#saveOv'].every(x=>$(x).style.display==='none')?'block':'none';
+  $('#lockHint').style.display=!locked()&&document.activeElement!==$('#chatIn')&&['#helpOv','#endOv','#setOv','#shopOv','#pauseOv','#questOv','#photoOv','#giftOv','#saveOv','#emoOv'].every(x=>$(x).style.display==='none')?'block':'none';
   $('#cross').style.display=locked()&&!sleeping()?'block':'none';
   const t=lookTarget();$('#prompt').textContent=t?t.t:'';
   document.body.classList.toggle('paused',!locked());
@@ -3054,7 +3053,7 @@ function danceAnim(a,d,t){
 }
 // nút Nhảy luôn hiện trên màn hình + nhắc một lần khi mới vào game
 let danceTipT=12,danceTipDone=false;
-function danceTip(dt){if(danceTipDone||!V||V.s<1)return;danceTipT-=dt;if(danceTipT<=0){danceTipDone=true;if(!myDance){toast('💃 Mẹo: nhấn J để nhảy múa, Z X C B để biểu cảm, Space để nhảy cao!',4500)}}}
+function danceTip(dt){if(danceTipDone||!V||V.s<1)return;danceTipT-=dt;if(danceTipT<=0){danceTipDone=true;if(!myDance){toast('💃 Mẹo: nhấn J để nhảy múa, Z để biểu cảm, T để bật/tắt mic, Space để nhảy cao!',4500)}}}
 /* ================== ĐỒ TRANG TRÍ, NHẢY CAO, BIỂU CẢM, PHONG CẢNH ================== */
 /* ---- mô hình đồ trang trí (dùng chung cho thế giới và khung xem trước) ---- */
 const ironM=M(0x2f3a33,{roughness:.5,metalness:.5}),lampGlass=new THREE.MeshStandardMaterial({color:0xfff1c4,emissive:0xffc860,emissiveIntensity:0,roughness:.3});
@@ -5112,7 +5111,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&SVOV.style.display==='flex')
     '<div style="display:flex;flex-direction:column;gap:10px"><button id="pResume" class="big">▶ Tiếp tục chơi</button><button id="pSet" class="big">⚙️ Cài đặt</button><button id="pSave" class="big">💾 Lưu game</button><button id="pLeave" class="big" style="background:#ffd6d0">🚪 Rời phòng</button></div>'+
     '<div style="margin-top:10px;font-size:13px;opacity:.7">Nhấn Esc hoặc ▶ để chơi tiếp</div></div>';
   document.body.appendChild(ov);
-  const others=()=>['#helpOv','#endOv','#setOv','#shopOv','#sleepOv','#questOv','#photoOv','#giftOv','#saveOv'].some(x=>{const e=$(x);return e&&e.style.display!=='none'})||(typeof BM!=='undefined'&&BM.el.style.display==='flex')||PETOV.style.display==='flex'||MG.style.display==='flex'||hauntOv.style.display==='flex'||document.activeElement===$('#chatIn')||!!(document.querySelector('#danceMenu')&&document.querySelector('#danceMenu').style.display==='block');
+  const others=()=>['#helpOv','#endOv','#setOv','#shopOv','#sleepOv','#questOv','#photoOv','#giftOv','#saveOv','#emoOv'].some(x=>{const e=$(x);return e&&e.style.display!=='none'})||(typeof BM!=='undefined'&&BM.el.style.display==='flex')||PETOV.style.display==='flex'||MG.style.display==='flex'||hauntOv.style.display==='flex'||document.activeElement===$('#chatIn')||!!(document.querySelector('#danceMenu')&&document.querySelector('#danceMenu').style.display==='block');
   const inGame=()=>V&&V.s>=1&&$('#lobby')&&$('#lobby').style.display==='none'||V&&V.s>=1&&!$('#lobby');
   window.openPause=()=>{if(ov.style.display==='flex')return;const solo=Object.keys(meta).length<=1;$('#pauseSub').innerHTML=(isHost?'Game tự lưu vào máy bạn mỗi phút':'Game tự lưu bản sao vào máy bạn mỗi 1,5 phút')+(solo?'':'<br>Menu chỉ dừng ở máy bạn, bạn bè vẫn chơi bình thường'+(isHost?'.<br>Bạn rời phòng thì người khác tự lên làm chủ phòng, game vẫn tiếp tục.':''));$('#pLeave').textContent='🚪 Rời phòng';$('#pLeave').dataset.c='';ov.style.display='flex'};
   const closePause=resume=>{ov.style.display='none';if(resume)lockMouse()};
@@ -5563,8 +5562,8 @@ setInterval(()=>{trackAct();if(TABOV.style.display==='block')tabRender()},300);
   const C=(i,h,d)=>'<div class="hpC"><b>'+i+' '+h+'</b><span>'+d+'</span></div>';
   const T1=K('W A S D','Đi lại · giữ <kbd>Shift</kbd> chạy')+K('Chuột','Xoay camera · click để khóa chuột')+K('Click','Làm việc với đồ đang cầm')+K('1–0','Chọn đồ trên thanh (hoặc lăn chuột)')+
     K('E','Tương tác: cửa hàng, ngồi, ngủ, cửa, tặng quà')+K('F','Lên / xuống xe')+K('Space','Nhảy')+K('G','Ăn nông sản để hồi sức')+K('R','Đổi gói hạt giống')+K('V','Góc nhìn thứ nhất / thứ ba')+
-    K('O','Sổ đơn hàng')+K('L','Nhiệm vụ & phần thưởng')+K('M','Bản đồ lớn')+K('P','Thú cưng')+K('I','📷 Chụp ảnh')+K('J','Nhảy múa')+K('Z X C B','Biểu cảm nhanh')+K('Q','Đánh dấu chỗ đang nhìn')+
-    K('Enter','Chat')+K('K','Bật / tắt mic')+K('Tab','Giữ để xem người chơi')+K('Esc','Menu: tiếp tục, cài đặt, lưu, rời phòng');
+    K('O','Sổ đơn hàng')+K('L','Nhiệm vụ & phần thưởng')+K('M','Bản đồ lớn')+K('P','Thú cưng')+K('I','📷 Chụp ảnh')+K('J','Nhảy múa')+K('Z','Bảng biểu cảm')+K('Q','Đánh dấu chỗ đang nhìn')+
+    K('Enter','Chat')+K('T','Bật / tắt mic')+K('Tab','Giữ để xem người chơi')+K('Esc','Menu: tiếp tục, cài đặt, lưu, rời phòng');
   const T2=C('🛒','Bắt đầu','Quỹ xu dùng chung. Ra Cửa hàng mua Cuốc, Bình tưới, Liềm. Dụng cụ của ai nấy dùng, hỏng thì mang ra sửa.')+
     C('🌱','Trồng trọt','Cuốc đất → gieo hạt → tưới → chờ lớn → thu hoạch. Ruộng là của chung, ai gặt cũng được.')+
     C('📦','Đơn hàng','Mang nông sản ra Chợ Làng (cổng Nam) giao đơn, bán bớt lấy xu. Xong đơn thì mở đất mới, nâng cấp nhà.')+
@@ -5669,7 +5668,7 @@ function ufurnRows(row,up,Ls){const st=houseStyle(up),sk=st&&st.k,hasUp=sk==='H2
 {const _ue=updExtra;updExtra=function(dt,t){_ue(dt,t);updUpFurn(t)}}
 window.__ZB=o=>sendHost(o);window.__U={get cam(){return [camera.position.x,camera.position.y,camera.position.z,SET.view,SET.camDist]},UFURN,UFG,get fl(){return L.fl}};
 /* ---------- chẩn đoán máy: đang chạy app hay trình duyệt, card vẽ là gì, phiên bản game ---------- */
-const BUILD='20261214-1208';
+const BUILD='20261214-1917';
 const GPUINFO=(()=>{try{const gl=renderer.getContext();const e=gl.getExtension('WEBGL_debug_renderer_info');return String(e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER))}catch(e){return '?'}})();
 const SOFTGPU=/swiftshader|llvmpipe|software|basic render/i.test(GPUINFO);
 const APPMODE=['standalone','window-controls-overlay','minimal-ui'].some(m=>matchMedia('(display-mode: '+m+')').matches);
@@ -5812,6 +5811,45 @@ async function relayReconnect(code,tries){if(!V||isHost)return;if(tries>4){lost(
   setTimeout(()=>relayReconnect(code,tries+1),3000)}
 // chủ phòng im lặng quá lâu (đã đóng game / mất mạng) → xử lý như chủ phòng rời
 setInterval(()=>{if(isHost||!V||!hostConn||!hostConn.relay||MIG.busy)return;if(performance.now()-RC.lastRx>9000){RC.lastRx=performance.now();hostConn.open=false;lost('Chủ phòng đã thoát hoặc mất kết nối.')}},1000);
+/* ================== MIC (phím T) & BẢNG BIỂU CẢM (phím Z) ================== */
+// ---- mic: bật/tắt lúc nào cũng được, kể cả đã bật từ phòng chờ ----
+let micBusy=false;
+{const _tm=toggleMic;toggleMic=async function(){if(micBusy)return;micBusy=true;const was=!!micStream;
+  try{if(was){micStream.getTracks().forEach(t=>{try{t.enabled=false;t.stop()}catch(e){}});for(const id in outCalls){try{outCalls[id].close()}catch(e){}delete outCalls[id]}}await _tm()}finally{micBusy=false}
+  if(!!micStream!==was&&V&&V.s>=1)toast(micStream?'🎙️ Đã BẬT mic · bấm T để tắt':'🔇 Đã TẮT mic · bấm T để bật',1600);updMicBadge()}}
+const MICB=document.createElement('div');MICB.id='micBadge';MICB.style.display='none';document.body.appendChild(MICB);
+MICB.onclick=()=>toggleMic();
+function updMicBadge(){const on=!!micStream&&V&&V.s>=1;MICB.style.display=on?'flex':'none';if(on)MICB.innerHTML='🎙️ Mic đang bật <kbd>T</kbd> tắt'}
+setInterval(()=>{updMicBadge();if(micStream)MICB.classList.toggle('talk',talking(myId))},200);
+
+// ---- bảng biểu cảm: 1 phím Z, chọn bằng số 1–8 hoặc bấm chuột ----
+const EMN=['Thích','Haha','Thương','Cứu!','Ăn mừng','Giận','Khóc','Hề'];
+const EOV=document.createElement('div');EOV.id='emoOv';EOV.style.display='none';document.body.appendChild(EOV);
+EOV.innerHTML='<div class="emT">Biểu cảm <small>bấm số hoặc click · <kbd>Z</kbd>/<kbd>Esc</kbd> đóng</small></div><div class="emG">'+EMOTES.map((e,i)=>'<button data-e="'+i+'"><b>'+e+'</b><span>'+EMN[i]+'</span><kbd>'+(i+1)+'</kbd></button>').join('')+'</div>';
+EOV.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>pickEmo(+b.dataset.e));
+function openEmo(){if(!V||V.s<1||sleeping())return;EOV.style.display='block';try{document.exitPointerLock()}catch(e){}}
+function closeEmo(relock){if(EOV.style.display==='none')return;EOV.style.display='none';if(relock)lockMouse()}
+function pickEmo(i){sendHost({t:'emo',e:i});closeEmo(true)}
+addEventListener('keydown',e=>{
+  if(!V||V.s<1)return;const ae=document.activeElement;if(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'))return;
+  if(EOV.style.display!=='none'){
+    const n=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8'].indexOf(e.code),np=['Numpad1','Numpad2','Numpad3','Numpad4','Numpad5','Numpad6','Numpad7','Numpad8'].indexOf(e.code);
+    if(n>=0||np>=0){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)pickEmo(n>=0?n:np);return}
+    if(e.code==='KeyZ'||e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closeEmo(true);return}
+    return}
+  if(e.code==='KeyZ'&&!e.repeat){e.preventDefault();openEmo()}},true);
+FITSEL.push('#emoOv');
+{const st=document.createElement('style');st.textContent=`
+#micBadge{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:12;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:rgba(214,60,60,.88);color:#fff;font:700 14px "Baloo 2",Arial,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.3);cursor:pointer}
+#micBadge kbd{background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.6);color:#fff;border-radius:5px;padding:0 5px;font-size:12px}
+#micBadge.talk{background:rgba(60,170,80,.92)}
+#emoOv{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;background:rgba(255,248,232,.97);border:3px solid #3a2a18;border-radius:20px;padding:12px 14px;font-family:"Baloo 2",Arial,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+#emoOv .emT{font-weight:800;font-size:18px;text-align:center;margin-bottom:8px}#emoOv .emT small{font-weight:600;font-size:12px;opacity:.65;margin-left:6px}
+#emoOv .emG{display:grid;grid-template-columns:repeat(4,92px);gap:8px}
+#emoOv button{position:relative;display:flex;flex-direction:column;align-items:center;gap:0;padding:8px 4px 6px;border-radius:14px;background:#fff;border:2px solid rgba(42,33,24,.15);cursor:pointer}
+#emoOv button:hover{background:#fff1c4;transform:scale(1.05)}#emoOv button b{font-size:32px;line-height:1.1}#emoOv button span{font-size:13px;font-weight:700}
+#emoOv button kbd{position:absolute;top:4px;left:6px;font-size:11px}`;document.head.appendChild(st)}
+window.__IN={openEmo,get emoOpen(){return EOV.style.display!=='none'},get mic(){return !!micStream}};
 /* ================== GỘP VẬT THỂ ĐỨNG YÊN ĐỂ GIẢM TẢI ==================
    Thế giới có hàng nghìn khối nhỏ (cột, hàng rào, mái, biển, cây...). Mỗi khối là 1 lệnh vẽ, làm máy nóng và giật.
    Khi game đã dựng xong, gộp các khối đứng yên cùng chất liệu trong cùng một ô 24m thành 1 khối duy nhất.
